@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String          @id @default(uuid())
+  email        String          @unique
+  passwordHash String
+  name         String
+  avatarUrl    String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  ownedProjects Project[]      @relation("ProjectOwner")
+  memberships   ProjectMember[]
+  changeEvents  ChangeEvent[]
+}
+
+model Project {
+  id             String          @id @default(uuid())
+  name           String
+  description    String?
+  ownerId        String
+  owner          User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  isPublic       Boolean         @default(false)
+  currentVersion Int             @default(1)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  members      ProjectMember[]
+  folders      Folder[]
+  files        File[]
+  changeEvents ChangeEvent[]
+  shareLinks   ShareLink[]
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("EDITOR") // OWNER, EDITOR, VIEWER
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
+}
+
+model Folder {
+  id        String    @id @default(uuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Folder?   @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]  @relation("FolderHierarchy")
+  name      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  files     File[]
+
+  @@index([projectId, parentId])
+}
+
+model File {
+  id        String    @id @default(uuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folderId  String?
+  folder    Folder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  title     String
+  fileType  String    @default("document-editor")
+  version   Int       @default(1)
+  isDeleted Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  document  Document?
+
+  @@index([projectId, folderId])
+}
+
+model Document {
+  id         String   @id @default(uuid())
+  fileId     String   @unique
+  file       File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  blocksJson String   // Stored as serialized JSON string of BlockNote/canvas graph
+  version    Int      @default(1)
+  checksum   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model ChangeEvent {
+  id            String   @id @default(uuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  entityType    String   // "FILE", "FOLDER", "DOCUMENT"
+  entityId      String
+  operation     String   // "CREATE", "UPDATE", "DELETE"
+  changeVersion Int
+  payloadJson   String   // serialized payload snapshot
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+
+  @@index([projectId, changeVersion])
+}
+
+model ShareLink {
+  id                  String    @id @default(uuid())
+  shareToken          String    @unique
+  projectId           String
+  project             Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  resourceType        String    @default("PROJECT") // "PROJECT", "FILE"
+  resourceId          String?
+  isPasswordProtected Boolean   @default(false)
+  passwordHash        String?
+  expiresAt           DateTime?
+  accessCount         Int       @default(0)
+  createdAt           DateTime  @default(now())
+}
