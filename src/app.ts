@@ -1,6 +1,7 @@
+import http from "http";
 import express, { Application, Request, Response } from "express";
 import cors from "cors";
-import helmet from "helmet";
+import * as helmetModule from "helmet";
 import morgan from "morgan";
 
 import authRoutes from "./routes/authRoutes.js";
@@ -8,6 +9,22 @@ import projectRoutes from "./routes/projectRoutes.js";
 import syncRoutes from "./routes/syncRoutes.js";
 import shareRoutes from "./routes/shareRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { initSocketServer } from "./sockets/socketManager.js";
+
+const helmet =
+  typeof helmetModule.default === "function"
+    ? helmetModule.default
+    : (helmetModule as unknown as typeof helmetModule.default);
+
+const resolveCorsOrigin = () => {
+  const raw = process.env.CORS_ORIGIN?.trim();
+  if (!raw || raw === "*") return true;
+  const origins = raw
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return origins.length === 1 ? origins[0] : origins;
+};
 
 export const createApp = (): Application => {
   const app = express();
@@ -16,7 +33,7 @@ export const createApp = (): Application => {
   app.use(helmet());
   app.use(
     cors({
-      origin: process.env.CORS_ORIGIN || "*",
+      origin: resolveCorsOrigin(),
       credentials: true,
     })
   );
@@ -27,7 +44,16 @@ export const createApp = (): Application => {
     app.use(morgan("dev"));
   }
 
-  // Health check endpoint
+  // Root & health check endpoints
+  app.get("/", (_req: Request, res: Response) => {
+    res.status(200).json({
+      status: "ok",
+      service: "DevScribe Cloud Backend",
+      version: "1.0.0",
+      health: "/health",
+    });
+  });
+
   app.get("/health", (_req: Request, res: Response) => {
     res.status(200).json({
       status: "ok",
@@ -53,3 +79,9 @@ export const createApp = (): Application => {
 
   return app;
 };
+
+export const app = createApp();
+export const server = http.createServer(app);
+initSocketServer(server);
+
+export default server;

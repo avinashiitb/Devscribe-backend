@@ -6,10 +6,20 @@ const JWT_SECRET = process.env.JWT_SECRET || "devscribe_super_secret_jwt_key";
 
 let ioInstance: SocketIOServer | null = null;
 
+const resolveCorsOrigin = () => {
+  const raw = process.env.CORS_ORIGIN?.trim();
+  if (!raw || raw === "*") return true;
+  const origins = raw
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return origins.length === 1 ? origins[0] : origins;
+};
+
 export const initSocketServer = (server: http.Server): SocketIOServer => {
   const io = new SocketIOServer(server, {
     cors: {
-      origin: process.env.CORS_ORIGIN || "*",
+      origin: resolveCorsOrigin(),
       methods: ["GET", "POST"],
       credentials: true,
     },

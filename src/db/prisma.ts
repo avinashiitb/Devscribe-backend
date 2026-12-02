@@ -5,12 +5,16 @@ declare global {
   var prisma: PrismaClient | undefined;
 }
 
+const datasourceUrl =
+  process.env.CLOUD_DATABASE_URL_POOLED ||
+  process.env.CLOUD_DATABASE_URL ||
+  process.env.DATABASE_URL;
+
 export const prisma =
   global.prisma ||
   new PrismaClient({
+    ...(datasourceUrl ? { datasourceUrl } : {}),
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") {
-  global.prisma = prisma;
-}
+global.prisma = prisma;

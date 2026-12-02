@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("CLOUD_DATABASE_URL_POOLED")
+  directUrl = env("CLOUD_DATABASE_URL")
 }
 
 model User {
