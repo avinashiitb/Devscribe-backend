@@ -1,5 +1,5 @@
 import http from "http";
-import express, { Application, Request, Response } from "express";
+import express, { Application, Request, RequestHandler, Response } from "express";
 import cors from "cors";
 import * as helmetModule from "helmet";
 import morgan from "morgan";
@@ -11,10 +11,12 @@ import shareRoutes from "./routes/shareRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { initSocketServer } from "./sockets/socketManager.js";
 
-const helmet =
-  typeof helmetModule.default === "function"
-    ? helmetModule.default
-    : (helmetModule as unknown as typeof helmetModule.default);
+type HelmetMiddlewareFactory = (options?: helmetModule.HelmetOptions) => RequestHandler;
+
+const helmet: HelmetMiddlewareFactory =
+  typeof (helmetModule as unknown as { default?: unknown }).default === "function"
+    ? (helmetModule as unknown as { default: HelmetMiddlewareFactory }).default
+    : (helmetModule as unknown as HelmetMiddlewareFactory);
 
 const resolveCorsOrigin = () => {
   const raw = process.env.CORS_ORIGIN?.trim();
